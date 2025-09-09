@@ -1,0 +1,100 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Kasiyer Paneli - QR Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js"></script>
+  <style>
+    body{font-family: Arial; margin:20px; color:#222;}
+    #controls{display:flex; gap:10px; align-items:center; margin-bottom:12px;}
+    #reader{width:320px; margin-bottom:12px;}
+    #orderBox{background:#f8f8f8; border-radius:8px; padding:12px; max-width:720px;}
+    table{width:100%; border-collapse:collapse; margin-top:8px;}
+    th,td{padding:8px; border-bottom:1px solid #e2e2e2; text-align:left;}
+    .big-btn{padding:10px 16px; font-size:16px; border:none; border-radius:8px; cursor:pointer;}
+    .accept{background:#4caf50;color:white;}
+    .paid{background:#1976d2;color:white;}
+    .cancel{background:#e53935;color:white;}
+    .status{font-weight:bold;}
+  </style>
+</head>
+<body>
+  <h2>Kasiyer Paneli</h2>
+
+  <div id="controls">
+    <div id="reader"></div>
+    <div>
+      <div style="margin-bottom:6px"><strong>Son okunan sipariş:</strong></div>
+      <div id="summary">Henüz okunan sipariş yok.</div>
+      <div style="margin-top:8px">
+        <button id="btnAccept" class="big-btn accept" disabled>ONAYLA</button>
+        <button id="btnPaid" class="big-btn paid" disabled>ÖDENDİ</button>
+        <button id="btnCancel" class="big-btn cancel" disabled>İPTAL</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="orderBox">
+    <div id="meta"></div>
+    <table id="itemsTable" style="display:none">
+      <thead><tr><th>#</th><th>Ürün</th><th>Adet</th><th>Fiyat</th><th>Extra</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div id="totals" style="margin-top:8px"></div>
+  </div>
+
+<script>
+function showOrder(order){
+  document.getElementById('summary').innerText = `${order.orderId} • ${order.branchId} • ₺${order.total}`;
+  document.getElementById('meta').innerText = `Sipariş ID: ${order.orderId}  —  Tarih: ${order.createdAt}`;
+  const tbody = document.querySelector('#itemsTable tbody');
+  tbody.innerHTML = '';
+  order.items.forEach((it, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${i+1}</td><td>${it.name}</td><td>${it.qty}</td><td>₺${it.price}</td><td>${it.extra||''}</td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('itemsTable').style.display = 'table';
+  document.getElementById('totals').innerText = `Toplam: ₺${order.total}`;
+  // aktifleştir butonları
+  document.getElementById('btnAccept').disabled = false;
+  document.getElementById('btnPaid').disabled = false;
+  document.getElementById('btnCancel').disabled = false;
+  // durum başta "PENDING"
+  setStatus('PENDING');
+  // kaydet en son order global
+  window.lastOrder = order;
+}
+
+function setStatus(s){
+  const meta = document.getElementById('meta');
+  meta.innerHTML = `Sipariş ID: ${window.lastOrder?.orderId || '—'}  —  Tarih: ${window.lastOrder?.createdAt || '—'}  —  <span class="status">${s}</span>`;
+}
+
+document.getElementById('btnAccept').addEventListener('click', ()=>{ setStatus('ACCEPTED'); alert('Sipariş onaylandı'); });
+document.getElementById('btnPaid').addEventListener('click', ()=>{ setStatus('PAID'); alert('Ödeme alındı'); });
+document.getElementById('btnCancel').addEventListener('click', ()=>{ setStatus('CANCELLED'); alert('Sipariş iptal edildi'); });
+
+function onScanSuccess(decodedText, decodedResult){
+  try{
+    const order = JSON.parse(decodedText);
+    // bazı QR'ler price string "370,00" gibi olabilir; normalize et
+    if(typeof order.total === 'string') order.total = order.total.replace(',', '.');
+    showOrder(order);
+  } catch(e){
+    console.error('JSON parse hatası', e, decodedText);
+    document.getElementById('summary').innerText = 'Geçersiz QR / JSON değil';
+  }
+}
+
+function onScanFailure(err){ /* ignore */ }
+
+const scanner = new Html5Qrcode("reader");
+scanner.start({ facingMode: "environment" }, { fps: 8, qrbox: 300 }, onScanSuccess, onScanFailure)
+  .catch(err => {
+    console.error('Kamera açılamadı', err);
+    document.getElementById('summary').innerText = 'Kamera açılamadı: ' + err;
+  });
+</script>
+</body>
+</html>
